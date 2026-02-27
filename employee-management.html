@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Employee Management - Employee Time Tracking System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap"
+    rel="stylesheet">
+  <script src="https://unpkg.com/feather-icons"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { colors: { primary: '#FFC72C', secondary: '#1A1A1A', background: '#F5F5F5', text: '#333333', border: '#E5E7EB', }, fontFamily: { sans: ['Inter', 'sans-serif'], serif: ['Playfair Display', 'serif'], }, boxShadow: { 'card': '0 4px 6px -1px rgba(0, 0, 0, 0.05)', 'sidebar': '4px 0 24px -10px rgba(0, 0, 0, 0.05)', } } }
+    }
+  </script>
+  <style type="text/tailwindcss">
+    @layer components {
+            .nav-item { @apply flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors duration-200 text-gray-600 hover:bg-gray-50 hover:text-secondary; }
+            .nav-item.active { @apply bg-primary/10 text-secondary border-r-4 border-primary rounded-r-none; }
+            .data-table th { @apply px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider bg-gray-50 border-b border-gray-200; }
+            .data-table td { @apply px-6 py-4 whitespace-nowrap text-sm text-text border-b border-gray-100; }
+            .btn-outline { @apply border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2; }
+        }
+        ::selection { background-color: #FFC72C; color: #1A1A1A; }
+  </style>
+  <!-- Supabase JS Client & Config -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-client.js"></script>
+</head>
+
+<body class="bg-background font-sans text-text antialiased flex h-screen overflow-hidden">
+  <!-- Sidebar -->
+  <aside class="w-64 bg-white shadow-sidebar border-r border-gray-100 flex flex-col h-full z-20 hidden md:flex">
+    <div class="h-16 flex items-center px-6 border-b border-gray-100">
+      <div class="flex flex-col"><span class="font-serif text-xl font-extrabold text-secondary tracking-tight">SunStar
+          Davao</span><span class="text-[10px] font-bold tracking-widest text-primary uppercase">Editorial System</span>
+      </div>
+    </div>
+    <div class="flex-1 py-6 px-3 space-y-1 overflow-y-auto">
+      <a href="admin-dashboard.html" class="nav-item"><i data-feather="grid" class="w-5 h-5"></i> Dashboard</a>
+      <a href="attendance-monitoring.html" class="nav-item"><i data-feather="clock" class="w-5 h-5"></i> Attendance
+        Monitoring</a>
+      <a href="employee-management.html" class="nav-item active"><i data-feather="users" class="w-5 h-5"></i> Employee
+        Management</a>
+      <a href="reports.html" class="nav-item"><i data-feather="file-text" class="w-5 h-5"></i> Reports</a>
+      <a href="settings.html" class="nav-item"><i data-feather="settings" class="w-5 h-5"></i> Settings</a>
+    </div>
+    <div class="p-4 border-t border-gray-100"><a href="#" onclick="openLogoutModal()"
+        class="flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors cursor-pointer"><i
+          data-feather="log-out" class="w-5 h-5"></i> Logout</a></div>
+  </aside>
+
+  <div class="flex-1 flex flex-col h-full overflow-hidden relative">
+    <header class="h-16 bg-white border-b border-gray-100 px-6 flex items-center justify-between z-10 shrink-0">
+      <button class="md:hidden text-gray-500 hover:text-secondary focus:outline-none"><i data-feather="menu"
+          class="w-6 h-6"></i></button>
+      <div class="hidden md:block">
+        <h1 class="text-lg font-semibold text-secondary">Employee Management</h1>
+      </div>
+      <div class="flex items-center gap-6">
+        <div
+          class="hidden sm:flex items-center gap-2 text-sm font-medium text-gray-600 bg-gray-50 px-3 py-1.5 rounded-md border border-gray-100">
+          <i data-feather="clock" class="w-4 h-4 text-primary"></i> <span id="realtime-clock">...</span>
+        </div>
+        <div class="h-6 w-px bg-gray-200 hidden sm:block"></div>
+        <div class="flex items-center gap-3 cursor-pointer group" onclick="openProfileModal()">
+          <div class="text-right hidden sm:block">
+            <p id="adminProfileNameDisplay" class="text-sm font-semibold text-secondary leading-none">Admin User</p>
+            <p class="text-xs text-gray-500 mt-1">System Administrator</p>
+          </div>
+          <div id="adminProfileIconDisplay"
+            class="w-9 h-9 rounded-full bg-secondary text-primary flex items-center justify-center font-bold text-sm ring-2 ring-white shadow-sm group-hover:ring-primary/20 transition-all bg-cover bg-center">
+            AD</div>
+          <i data-feather="chevron-down" class="w-4 h-4 text-gray-400 group-hover:text-secondary transition-colors"></i>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 overflow-y-auto bg-background p-6 md:p-8">
+      <div class="max-w-7xl mx-auto space-y-6">
+
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-secondary tracking-tight">Staff Directory</h2>
+            <p class="text-sm text-gray-500 mt-1">Manage employee profiles, departments, and access levels.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <button class="btn-outline">
+              <i data-feather="upload" class="w-4 h-4"></i> Import Bulk
+            </button>
+            <button id="addEmployeeBtn"
+              class="bg-primary hover:bg-[#F2BA20] text-secondary font-semibold py-2 px-4 rounded-lg shadow-sm transition-colors duration-200 flex items-center gap-2 text-sm">
+              <i data-feather="plus" class="w-4 h-4"></i> Add New Employee
+            </button>
+          </div>
+        </div>
+
+        <!-- Directory Table -->
+        <div class="bg-white rounded-xl shadow-card border border-gray-100 overflow-hidden">
+          <div class="px-6 py-4 border-b border-gray-100 flex flex-wrap gap-4 justify-between items-center bg-white">
+            <div class="relative w-80">
+              <i data-feather="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+              <input type="text" id="searchInput" placeholder="Search employee name, email, or ID..."
+                class="pl-9 pr-4 py-2 w-full text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-secondary transition-all">
+            </div>
+            <div class="flex gap-2">
+              <select id="deptFilter"
+                class="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer">
+                <option value="All Departments">All Departments</option>
+                <option value="Editorial">Editorial</option>
+                <option value="Photography">Photography</option>
+                <option value="Layout">Layout</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full data-table">
+              <thead>
+                <tr>
+                  <th>Employee</th>
+                  <th>ID Number</th>
+                  <th>Department</th>
+                  <th>Role / Position</th>
+                  <th>Contact Email</th>
+                  <th>Password</th>
+                  <th>Status</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="employeeTableBody" class="divide-y divide-gray-100">
+                <!-- Dynamic Rows Injected Here -->
+              </tbody>
+            </table>
+          </div>
+          <div class="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between">
+            <span id="pageInfo" class="text-sm text-gray-500">Showing 0 to 0 of 0 employees</span>
+            <div class="flex gap-1">
+              <button id="prevPage"
+                class="px-3 py-1 border border-gray-200 bg-white text-gray-500 rounded text-sm hover:bg-gray-50 disabled:opacity-50 transition-colors">Prev</button>
+              <div id="paginationNumbers" class="flex gap-1"></div>
+              <button id="nextPage"
+                class="px-3 py-1 border border-gray-200 bg-white text-gray-500 rounded text-sm hover:bg-gray-50 disabled:opacity-50 transition-colors">Next</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Add/Edit Employee Modal -->
+  <div id="employeeModal"
+    class="hidden fixed inset-0 bg-black/50 z-50 flex justify-center items-center p-4 transition-opacity">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all">
+      <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+        <h3 id="modalTitle" class="text-lg font-bold text-secondary">Add New Employee</h3>
+        <button onclick="closeModal()" class="text-gray-400 hover:text-secondary focus:outline-none"><i data-feather="x"
+            class="w-5 h-5"></i></button>
+      </div>
+      <form id="employeeForm" class="p-6 space-y-4">
+        <div>
+          <label class="block text-sm font-semibold text-secondary mb-1.5">ID Number</label>
+          <input type="text" id="empId"
+            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-500 focus:outline-none cursor-not-allowed"
+            readonly>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-semibold text-secondary mb-1.5">First Name</label>
+            <input type="text" id="empFirstName"
+              class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-secondary transition-all"
+              required placeholder="e.g. Jane">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-secondary mb-1.5">Last Name</label>
+            <input type="text" id="empLastName"
+              class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-secondary transition-all"
+              required placeholder="e.g. Doe">
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-secondary mb-1.5">Email Address</label>
+          <input type="email" id="empEmail"
+            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-secondary transition-all"
+            required placeholder="name@sunstar.com.ph">
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-semibold text-secondary mb-1.5">Department</label>
+            <select id="empDept"
+              class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-secondary transition-all cursor-pointer">
+              <option value="Editorial">Editorial</option>
+              <option value="Photography">Photography</option>
+              <option value="Layout">Layout</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-secondary mb-1.5">Status</label>
+            <select id="empStatus"
+              class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-secondary transition-all cursor-pointer">
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-secondary mb-1.5">Role / Position</label>
+          <input type="text" id="empRole"
+            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-secondary transition-all"
+            required placeholder="e.g. Senior Editor">
+        </div>
+
+        <!-- Initial Password Field -->
+        <div>
+          <label class="block text-sm font-semibold text-secondary mb-1.5">
+            Initial Login Password
+            <span class="text-xs text-primary font-bold ml-2">(Admin Set)</span>
+          </label>
+          <div class="relative">
+            <i data-feather="lock" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+            <input type="text" id="empDefaultPassword"
+              class="w-full border border-gray-200 focus:border-secondary focus:ring-2 focus:ring-primary/20 rounded-lg pl-9 pr-3 py-2 text-sm transition-all"
+              value="sunstar123" required>
+          </div>
+        </div>
+        <div class="pt-4 flex justify-end gap-3 border-t border-gray-100 mt-6">
+          <button type="button" id="cancelBtn"
+            class="px-5 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
+          <button type="submit"
+            class="px-5 py-2 rounded-lg bg-primary text-secondary text-sm font-bold hover:bg-[#F2BA20] transition-colors shadow-sm">Save
+            Employee</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="deleteModal"
+    class="hidden fixed inset-0 bg-black/50 z-50 flex justify-center items-center p-4 transition-opacity">
+    <div
+      class="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden p-6 text-center transform transition-all">
+      <div class="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4 text-red-600">
+        <i data-feather="alert-triangle" class="w-7 h-7"></i>
+      </div>
+      <h3 class="text-xl font-bold text-secondary mb-2 tracking-tight">Delete Employee?</h3>
+      <p class="text-sm text-gray-500 mb-8">Are you sure you want to delete this employee? This action cannot be undone
+        and will remove their access.</p>
+      <div class="flex justify-center gap-3">
+        <button id="cancelDeleteBtn"
+          class="px-5 py-2.5 rounded-lg border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 w-full transition-colors">Cancel</button>
+        <button id="confirmDeleteBtn"
+          class="px-5 py-2.5 rounded-lg bg-red-600 text-white font-bold hover:bg-red-700 w-full transition-colors shadow-sm focus:ring-2 focus:ring-red-600 focus:ring-offset-2 focus:outline-none">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Initialization Scripts -->
+  <script>
+    feather.replace();
+
+    // 1. Clock Logic
+    function updateClock() {
+      const options = { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
+      document.getElementById('realtime-clock').textContent = new Date().toLocaleString('en-US', options);
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // 2. Employee CRUD Logic
+    let employees = [];
+
+    async function fetchEmployees() {
+      const { data, error } = await window.supabaseClient.from('users').select('*').order('created_at', { ascending: false });
+      if (!error && data) {
+        employees = data.map(dbUser => ({
+          dbId: dbUser.id,           // Internal Supabase UUID
+          id: dbUser.employee_id,    // E.g., SSD-1234
+          name: dbUser.full_name,
+          email: dbUser.email,
+          department: dbUser.department,
+          role: dbUser.role,
+          password: dbUser.password_hash,
+          status: dbUser.status
+        }));
+      }
+      renderTable();
+    }
+
+    let currentEditId = null;
+    let currentDeleteId = null;
+    let currentPage = 1;
+    const itemsPerPage = 5;
+
+    // Dom Elements
+    const tbody = document.getElementById('employeeTableBody');
+    const searchInput = document.getElementById('searchInput');
+    const deptFilter = document.getElementById('deptFilter');
+    const pageInfo = document.getElementById('pageInfo');
+    const paginationNumbers = document.getElementById('paginationNumbers');
+    const prevPageBtn = document.getElementById('prevPage');
+    const nextPageBtn = document.getElementById('nextPage');
+
+    const modal = document.getElementById('employeeModal');
+    const employeeForm = document.getElementById('employeeForm');
+    const modalTitle = document.getElementById('modalTitle');
+    const deleteModal = document.getElementById('deleteModal');
+
+    // Helper: Get Initials
+    function getInitials(name) {
+      return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+    }
+
+    // Main Render Function
+    function renderTable() {
+      // Apply Filters
+      const searchTerm = searchInput.value.toLowerCase().trim();
+      const dept = deptFilter.value;
+
+      let filtered = employees.filter(emp => {
+        const matchesSearch = emp.name.toLowerCase().includes(searchTerm) ||
+          emp.email.toLowerCase().includes(searchTerm) ||
+          emp.id.toLowerCase().includes(searchTerm);
+        const matchesDept = dept === 'All Departments' || emp.department === dept;
+        return matchesSearch && matchesDept;
+      });
+
+      // Pagination Logic
+      const totalPages = Math.ceil(filtered.length / itemsPerPage) || 1;
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const start = (currentPage - 1) * itemsPerPage;
+      const end = start + itemsPerPage;
+      const paginated = filtered.slice(start, end);
+
+      // Render Rows
+      tbody.innerHTML = '';
+      if (paginated.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-gray-500 font-medium">No employees found matching the criteria.</td></tr>`;
+      } else {
+        paginated.forEach(emp => {
+          const statusClass = emp.status === 'Active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700';
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+                    <td>
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-sm font-semibold text-gray-600">${getInitials(emp.name)}</div>
+                            <div class="font-medium text-secondary">${emp.name}</div>
+                        </div>
+                    </td>
+                    <td class="text-gray-500 text-sm">${emp.id}</td>
+                    <td class="text-gray-600">${emp.department}</td>
+                    <td class="text-gray-600">${emp.role}</td>
+                    <td class="text-gray-500">${emp.email}</td>
+                    <td class="font-mono text-xs text-gray-500 bg-gray-50 px-2 py-1 rounded inline-block mt-2">${emp.password}</td>
+                    <td><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${statusClass}">${emp.status}</span></td>
+                    <td class="text-right">
+                        <button onclick="openEditModal('${emp.dbId}')" class="p-1.5 text-gray-400 hover:text-primary transition-colors cursor-pointer mr-1" title="Edit"><i data-feather="edit-2" class="w-4 h-4"></i></button>
+                        <button onclick="openDeleteModal('${emp.dbId}')" class="p-1.5 text-gray-400 hover:text-red-500 transition-colors cursor-pointer" title="Delete"><i data-feather="trash-2" class="w-4 h-4"></i></button>
+                    </td>
+                `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      // Re-initialize feather icons for newly injected HTML
+      feather.replace();
+
+      // Update Pagination Text
+      const totalCount = filtered.length;
+      pageInfo.textContent = `Showing ${totalCount === 0 ? 0 : start + 1} to ${Math.min(end, totalCount)} of ${totalCount} employees`;
+
+      // Update Pagination Buttons
+      paginationNumbers.innerHTML = '';
+      for (let i = 1; i <= totalPages; i++) {
+        const btn = document.createElement('button');
+        btn.textContent = i;
+        if (i === currentPage) {
+          btn.className = 'px-3 py-1 border border-primary bg-primary/10 text-secondary font-medium rounded text-sm transition-colors';
+        } else {
+          btn.className = 'px-3 py-1 border border-gray-200 bg-white text-gray-600 rounded text-sm hover:bg-gray-50 transition-colors cursor-pointer';
+          btn.onclick = () => { currentPage = i; renderTable(); };
+        }
+        paginationNumbers.appendChild(btn);
+      }
+
+      // Disable/Enable Prev/Next buttons
+      prevPageBtn.disabled = currentPage === 1;
+      nextPageBtn.disabled = currentPage === totalPages;
+    }
+
+    // Modal Controls
+    function openAddModal() {
+      currentEditId = null;
+      modalTitle.textContent = 'Add New Employee';
+      employeeForm.reset();
+
+      // Auto-generate a dummy ID
+      document.getElementById('empId').value = 'SSD-' + Math.floor(1000 + Math.random() * 9000);
+
+      modal.classList.remove('hidden');
+    }
+
+    window.openEditModal = function (dbId) {
+      currentEditId = dbId;
+      const emp = employees.find(e => e.dbId === dbId);
+      if (!emp) return;
+
+      modalTitle.textContent = 'Edit Employee Profile';
+      document.getElementById('empId').value = emp.id;
+      const nameParts = emp.name.split(' ');
+      document.getElementById('empFirstName').value = nameParts[0] || '';
+      document.getElementById('empLastName').value = nameParts.slice(1).join(' ') || '';
+      document.getElementById('empEmail').value = emp.email;
+      document.getElementById('empDept').value = emp.department;
+      document.getElementById('empRole').value = emp.role;
+      document.getElementById('empStatus').value = emp.status;
+      document.getElementById('empDefaultPassword').value = emp.password || '';
+
+      modal.classList.remove('hidden');
+    }
+
+    window.closeModal = function () {
+      modal.classList.add('hidden');
+    }
+
+    window.openDeleteModal = function (id) {
+      currentDeleteId = id;
+      deleteModal.classList.remove('hidden');
+    }
+
+    function closeDeleteModal() {
+      deleteModal.classList.add('hidden');
+      currentDeleteId = null;
+    }
+
+    // Form Submit (Create / Update)
+    async function handleFormSubmit(e) {
+      e.preventDefault();
+
+      const btn = document.querySelector('#employeeForm button[type="submit"]');
+      const originText = btn.innerHTML;
+      btn.innerHTML = 'Saving...'; btn.disabled = true;
+
+      const firstN = document.getElementById('empFirstName').value.trim();
+      const lastN = document.getElementById('empLastName').value.trim();
+
+      const payload = {
+        employee_id: document.getElementById('empId').value,
+        full_name: `${firstN} ${lastN}`,
+        email: document.getElementById('empEmail').value.trim(),
+        department: document.getElementById('empDept').value,
+        role: document.getElementById('empRole').value.trim(),
+        status: document.getElementById('empStatus').value,
+        password_hash: document.getElementById('empDefaultPassword').value.trim()
+      };
+
+      if (currentEditId) {
+        // Update Existing
+        const { error } = await window.supabaseClient.from('users').update(payload).eq('id', currentEditId);
+        if (error) {
+          alert('Database Error (Update): ' + error.message);
+          btn.innerHTML = originText; btn.disabled = false;
+          return;
+        }
+      } else {
+        // Create New
+        const { error } = await window.supabaseClient.from('users').insert([payload]);
+        if (error) {
+          alert('Database Error (Create): ' + error.message);
+          btn.innerHTML = originText; btn.disabled = false;
+          return;
+        }
+      }
+
+      btn.innerHTML = originText; btn.disabled = false;
+      closeModal();
+      fetchEmployees(); // Re-fetch
+    }
+
+    // Confirm Delete
+    async function confirmDelete() {
+      if (currentDeleteId) {
+        const btn = document.getElementById('confirmDeleteBtn');
+        const originText = btn.innerHTML;
+        btn.innerHTML = 'Deleting...'; btn.disabled = true;
+
+        await window.supabaseClient.from('users').delete().eq('id', currentDeleteId);
+
+        btn.innerHTML = originText; btn.disabled = false;
+        closeDeleteModal();
+        fetchEmployees(); // Re-fetch
+      }
+    }
+
+    // Event Listeners Registration
+    function setupEventListeners() {
+      searchInput.addEventListener('input', () => { currentPage = 1; renderTable(); });
+      deptFilter.addEventListener('change', () => { currentPage = 1; renderTable(); });
+
+      document.getElementById('addEmployeeBtn').addEventListener('click', openAddModal);
+      document.getElementById('cancelBtn').addEventListener('click', closeModal);
+      employeeForm.addEventListener('submit', handleFormSubmit);
+
+      document.getElementById('cancelDeleteBtn').addEventListener('click', closeDeleteModal);
+      document.getElementById('confirmDeleteBtn').addEventListener('click', confirmDelete);
+
+      prevPageBtn.addEventListener('click', () => {
+        if (currentPage > 1) { currentPage--; renderTable(); }
+      });
+      nextPageBtn.addEventListener('click', () => {
+        const totalPages = Math.ceil(employees.length / itemsPerPage) || 1;
+        if (currentPage < totalPages) { currentPage++; renderTable(); }
+      });
+    }
+
+    // Initialize System
+    setupEventListeners();
+    fetchEmployees();
+
+  </script>
+
+  <!-- Profile Settings Modal -->
+  <div id="profileModal"
+    class="fixed inset-0 bg-secondary/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 sm:p-6 transition-all duration-300 opacity-0 data-[state=open]:opacity-100">
+    <div
+      class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col scale-95 data-[state=open]:scale-100 transition-all duration-300">
+
+      <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+        <h2 class="text-lg font-bold text-secondary">Profile Settings</h2>
+        <button onclick="closeProfileModal()" class="text-gray-400 hover:text-red-500 transition-colors">
+          <i data-feather="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <div class="flex flex-col items-center gap-4">
+          <div id="profileImagePreview"
+            class="w-24 h-24 rounded-full bg-secondary text-primary flex items-center justify-center font-bold text-3xl shadow-sm bg-cover bg-center ring-4 ring-gray-50">
+            AD
+          </div>
+          <div class="flex items-center justify-center w-full">
+            <label for="profileImageUpload"
+              class="flex flex-col items-center justify-center w-full h-12 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 hover:border-primary transition-all">
+              <div class="flex items-center justify-center gap-2 text-sm text-gray-500">
+                <i data-feather="upload-cloud" class="w-4 h-4"></i>
+                <span class="font-semibold">Click to upload new picture</span>
+              </div>
+              <input id="profileImageUpload" type="file" class="hidden" accept="image/*" />
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-semibold text-secondary mb-1.5">Display Name</label>
+          <input type="text" id="adminProfileNameInput"
+            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-secondary transition-all"
+            placeholder="e.g. Juan Dela Cruz" value="Admin User">
+        </div>
+      </div>
+
+      <div class="px-6 py-4 border-t border-gray-100 bg-gray-50 flex justify-end gap-3">
+        <button onclick="closeProfileModal()"
+          class="px-5 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
+        <button onclick="saveProfileSettings()"
+          class="px-5 py-2 rounded-lg bg-secondary text-white text-sm font-semibold hover:bg-secondary/90 transition-colors shadow-sm">Save
+          Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Profile Settings Logic ---
+    const profileModal = document.getElementById('profileModal');
+    let currentProfileImageBase64 = null;
+
+    function openProfileModal() {
+      const profile = JSON.parse(localStorage.getItem('ssd_admin_profile')) || { name: 'Admin User', image: null };
+      document.getElementById('adminProfileNameInput').value = profile.name;
+      currentProfileImageBase64 = profile.image;
+
+      updateProfilePreview(profile.name, profile.image);
+
+      profileModal.classList.remove('hidden');
+      setTimeout(() => profileModal.setAttribute('data-state', 'open'), 10);
+    }
+
+    function closeProfileModal() {
+      profileModal.removeAttribute('data-state');
+      setTimeout(() => profileModal.classList.add('hidden'), 300);
+    }
+
+    function updateProfilePreview(name, imageBase64) {
+      const preview = document.getElementById('profileImagePreview');
+      if (imageBase64) {
+        preview.style.backgroundImage = `url(${imageBase64})`;
+        preview.textContent = '';
+      } else {
+        preview.style.backgroundImage = 'none';
+        preview.textContent = name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+      }
+    }
+
+    document.getElementById('profileImageUpload').addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function (event) {
+          currentProfileImageBase64 = event.target.result;
+          const tempName = document.getElementById('adminProfileNameInput').value || 'Admin User';
+          updateProfilePreview(tempName, currentProfileImageBase64);
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    function saveProfileSettings() {
+      const newName = document.getElementById('adminProfileNameInput').value.trim() || 'Admin User';
+      const profileData = {
+        name: newName,
+        image: currentProfileImageBase64
+      };
+      localStorage.setItem('ssd_admin_profile', JSON.stringify(profileData));
+      applyProfileData();
+      closeProfileModal();
+    }
+
+    function applyProfileData() {
+      const profile = JSON.parse(localStorage.getItem('ssd_admin_profile')) || { name: 'Admin User', image: null };
+
+      const nameDisplays = document.querySelectorAll('#adminProfileNameDisplay');
+      nameDisplays.forEach(el => el.textContent = profile.name);
+
+      const iconDisplays = document.querySelectorAll('#adminProfileIconDisplay');
+      iconDisplays.forEach(el => {
+        if (profile.image) {
+          el.style.backgroundImage = `url(${profile.image})`;
+          el.textContent = '';
+        } else {
+          el.style.backgroundImage = 'none';
+          el.textContent = profile.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+        }
+      });
+    }
+
+    // Apply strictly on load
+    applyProfileData();
+
+    // --- Logout Modal Logic ---
+    function openLogoutModal() {
+      const logoutModal = document.getElementById('logoutModal');
+      logoutModal.classList.remove('hidden');
+      setTimeout(() => logoutModal.setAttribute('data-state', 'open'), 10);
+    }
+    function closeLogoutModal() {
+      const logoutModal = document.getElementById('logoutModal');
+      logoutModal.removeAttribute('data-state');
+      setTimeout(() => logoutModal.classList.add('hidden'), 300);
+    }
+    function confirmLogout() {
+      localStorage.clear();
+      window.location.href = 'index.html';
+    }
+  </script>
+
+  <!-- Logout Confirmation Modal -->
+  <div id="logoutModal"
+    class="fixed inset-0 bg-secondary/80 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 sm:p-6 transition-all duration-300 opacity-0 data-[state=open]:opacity-100">
+    <div
+      class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden flex flex-col scale-95 data-[state=open]:scale-100 transition-all duration-300 text-center">
+
+      <div class="p-6 space-y-4">
+        <div class="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
+          <i data-feather="log-out" class="w-8 h-8"></i>
+        </div>
+        <h2 class="text-xl font-bold text-secondary">Confirm Logout</h2>
+        <p class="text-sm text-gray-500">Are you sure you want to log out of your account? You will need to log in again
+          to access the dashboard.</p>
+      </div>
+
+      <div class="px-6 py-4 border-t border-gray-100 bg-gray-50 flex justify-center gap-3">
+        <button onclick="closeLogoutModal()"
+          class="flex-1 px-5 py-2.5 rounded-lg border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
+        <button onclick="confirmLogout()"
+          class="flex-1 px-5 py-2.5 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition-colors shadow-sm">Logout</button>
+      </div>
+    </div>
+  </div>
+</body>
+
+</html>

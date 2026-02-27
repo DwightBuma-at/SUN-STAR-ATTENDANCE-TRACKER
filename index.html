@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SunStar Davao - Editorial Management System</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts for typography hierarchy -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap"
+    rel="stylesheet">
+
+  <!-- Tailwind Custom Configuration -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#FFC72C', // SunStar Yellow
+            secondary: '#1A1A1A', // Dark Gray
+            background: '#F5F5F5', // Light Gray
+            text: '#333333', // Charcoal
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'], // Clean UI Font
+            serif: ['Playfair Display', 'serif'], // Newsroom Header Font
+          },
+          boxShadow: {
+            'card': '0 10px 40px -10px rgba(0,0,0,0.06)', // Subtle, elegant shadow
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Supabase JS Client & Config -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-client.js"></script>
+
+  <!-- Custom Tailwind Utilities leveraging @apply for clean HTML -->
+  <style type="text/tailwindcss">
+    @layer components {
+            .input-field {
+                @apply w-full px-4 py-3 rounded-md border border-gray-200 text-text bg-gray-50 outline-none transition-all duration-300 font-sans;
+            }
+            .input-field:focus {
+                @apply border-secondary bg-white ring-2 ring-primary/20 shadow-sm;
+            }
+            .input-label {
+                @apply block text-sm font-semibold text-text mb-1.5;
+            }
+        }
+        
+        /* Smooth selection color matching brand */
+        ::selection {
+            background-color: #FFC72C;
+            color: #1A1A1A;
+        }
+    </style>
+</head>
+
+<body class="bg-background min-h-screen flex flex-col justify-center items-center p-4 font-sans text-text antialiased">
+
+  <!-- Main Container -->
+  <div class="w-full max-w-[420px]">
+
+    <!-- Typography Header: Newsroom feel outside the card -->
+    <div class="flex flex-col items-center justify-center mb-8 text-center sm:mb-10">
+      <h1 class="font-serif text-4xl sm:text-5xl font-extrabold tracking-tight text-secondary mb-2">SunStar Davao</h1>
+      <div class="h-0.5 w-12 bg-primary mb-3"></div>
+      <p class="text-sm font-medium tracking-widest text-gray-500 uppercase">Editorial Management System</p>
+    </div>
+
+    <!-- Login Card -->
+    <div class="bg-white rounded-xl shadow-card p-8 sm:p-10 border border-gray-100">
+      <h2 class="text-2xl font-semibold mb-1 text-secondary tracking-tight">Sign In</h2>
+      <p class="text-sm text-gray-400 mb-8">Access the secure editorial network.</p>
+
+      <form id="loginForm" class="space-y-6" novalidate>
+
+        <!-- Dynamic Error Message Alert -->
+        <div id="errorAlert"
+          class="hidden flex items-center gap-2 p-3 text-sm text-red-700 bg-red-50 border border-red-100 rounded-md">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5 flex-shrink-0">
+            <path fill-rule="evenodd"
+              d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z"
+              clip-rule="evenodd" />
+          </svg>
+          <span id="errorMessage">Error message goes here.</span>
+        </div>
+
+        <!-- Email Address -->
+        <div>
+          <label for="email" class="input-label">Email Address</label>
+          <input type="email" id="email" name="email" placeholder="journalist@sunstar.com.ph"
+            class="input-field placeholder:text-gray-400" autocomplete="email" spellcheck="false">
+        </div>
+
+        <!-- Password -->
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label for="password" class="input-label !mb-0">Password</label>
+            <a href="#"
+              class="text-xs font-medium text-gray-400 hover:text-secondary transition-colors duration-200">Forgot
+              password?</a>
+          </div>
+          <input type="password" id="password" name="password" placeholder="••••••••"
+            class="input-field placeholder:text-gray-400" autocomplete="current-password">
+        </div>
+
+        <!-- Submit Button -->
+        <button type="submit" id="submitBtn"
+          class="w-full bg-primary hover:bg-[#F2BA20] active:scale-[0.99] text-secondary font-bold py-3.5 px-4 rounded-md transition-all duration-200 shadow-sm outline-none focus:ring-2 focus:ring-offset-2 focus:ring-secondary mt-2 flex justify-center items-center gap-2">
+          <span id="btnText">Enter System</span>
+          <svg id="btnIcon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
+            stroke="currentColor" class="w-4 h-4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+          </svg>
+
+          <!-- Loading Spinner (Hidden by default) -->
+          <svg id="loaderIcon" class="hidden animate-spin -ml-1 mr-2 h-4 w-4 text-secondary"
+            xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+            </path>
+          </svg>
+        </button>
+      </form>
+    </div>
+
+    <!-- Footer Footer -->
+    <div class="mt-10 text-center">
+      <p class="text-xs text-gray-400 leading-relaxed">
+        &copy; <span id="currentYear"></span> SunStar Publishing Inc.<br>
+        For authorized editorial personnel only. All access is logged.
+      </p>
+    </div>
+  </div>
+
+  <!-- Logic Script -->
+  <script>
+    // Set dynamic copyright year
+    document.getElementById('currentYear').textContent = new Date().getFullYear();
+
+    // Form elements
+    const form = document.getElementById('loginForm');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const errorAlert = document.getElementById('errorAlert');
+    const errorMessage = document.getElementById('errorMessage');
+    const submitBtn = document.getElementById('submitBtn');
+    const btnText = document.getElementById('btnText');
+    const btnIcon = document.getElementById('btnIcon');
+    const loaderIcon = document.getElementById('loaderIcon');
+
+    // Helper to show errors
+    function showError(message, inputElement) {
+      errorMessage.textContent = message;
+      errorAlert.classList.remove('hidden');
+
+      if (inputElement) {
+        inputElement.classList.add('border-red-400', 'bg-red-50/50', 'ring-1', 'ring-red-400');
+        inputElement.classList.remove('border-gray-200', 'bg-gray-50');
+        inputElement.focus();
+      }
+
+      // Subtle shake animation for the card
+      const card = document.querySelector('.bg-white');
+      card.animate([
+        { transform: 'translateX(0)' },
+        { transform: 'translateX(-4px)' },
+        { transform: 'translateX(4px)' },
+        { transform: 'translateX(-4px)' },
+        { transform: 'translateX(4px)' },
+        { transform: 'translateX(0)' }
+      ], { duration: 300, easing: 'ease-in-out' });
+    }
+
+    // Helper to clear errors
+    function clearErrors() {
+      errorAlert.classList.add('hidden');
+      [emailInput, passwordInput].forEach(el => {
+        el.classList.remove('border-red-400', 'bg-red-50/50', 'ring-1', 'ring-red-400');
+        el.classList.add('border-gray-200', 'bg-gray-50');
+      });
+    }
+
+    // Form submission handler
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      clearErrors();
+
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+
+      // 1. Validate Email Presence
+      if (!email) {
+        return showError('Please enter your email address.', emailInput);
+      }
+
+      // 2. Validate Email Format (basic regex)
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        return showError('Please enter a valid email address.', emailInput);
+      }
+
+      // 3. Validate Password Presence
+      if (!password) {
+        return showError('Please enter your password.', passwordInput);
+      }
+
+      // Attempt login via Supabase
+      setLoadingState(true);
+
+      async function attemptLogin() {
+        try {
+          // Query the users table
+          const { data, error } = await window.supabaseClient
+            .from('users')
+            .select('*')
+            .eq('email', email)
+            .single();
+
+          if (error || !data) {
+            console.error('Login error:', error);
+            showError('Invalid email or password.', emailInput);
+            setLoadingState(false);
+            return;
+          }
+
+          if (data.password_hash !== password) {
+            showError('Invalid email or password.', passwordInput);
+            setLoadingState(false);
+            return;
+          }
+
+          if (data.status === 'Inactive') {
+            showError('Your account is currently inactive. Please contact HR.', emailInput);
+            setLoadingState(false);
+            return;
+          }
+
+          // Update last_login timestamp
+          await window.supabaseClient
+            .from('users')
+            .update({ last_login: new Date().toISOString() })
+            .eq('id', data.id);
+
+          // Route and setup localStorage based on role
+          if (data.role === 'Super Admin' || data.role === 'Admin') {
+            localStorage.setItem('ssd_admin_profile', JSON.stringify({
+              name: data.full_name,
+              image: data.profile_pic_url || null,
+              role: data.role,
+              id: data.id,
+              employee_id: data.employee_id
+            }));
+            window.location.href = data.role === 'Super Admin' ? 'superadmin-dashboard.html' : 'admin-dashboard.html';
+          } else {
+            localStorage.setItem('empProfileName', data.full_name);
+            localStorage.setItem('empProfileId', data.employee_id);
+            localStorage.setItem('empDbId', data.id);
+            if (data.profile_pic_url) {
+              localStorage.setItem('empProfilePic', data.profile_pic_url);
+            }
+            window.location.href = 'employee-clock.html';
+          }
+        } catch (err) {
+          console.error('Unexpected error:', err);
+          showError('A database connection error occurred. Please try again.', emailInput);
+          setLoadingState(false);
+        }
+      }
+
+      attemptLogin();
+    });
+
+    // Clear error styling on input typing
+    [emailInput, passwordInput].forEach(input => {
+      input.addEventListener('input', () => {
+        if (!errorAlert.classList.contains('hidden')) {
+          clearErrors();
+        }
+      });
+    });
+
+    // Toggle UI loading state
+    function setLoadingState(isLoading) {
+      if (isLoading) {
+        submitBtn.disabled = true;
+        submitBtn.classList.add('opacity-90', 'cursor-not-allowed');
+        btnText.textContent = 'Authenticating...';
+        btnIcon.classList.add('hidden');
+        loaderIcon.classList.remove('hidden');
+      } else {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-90', 'cursor-not-allowed');
+        btnText.textContent = 'Enter System';
+        btnIcon.classList.remove('hidden');
+        loaderIcon.classList.add('hidden');
+      }
+    }
+  </script>
+</body>
+
+</html>

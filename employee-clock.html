@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Employee Portal - SunStar Employee System</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap"
+    rel="stylesheet">
+  <!-- Feather Icons -->
+  <script src="https://unpkg.com/feather-icons"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { colors: { primary: '#FFC72C', secondary: '#1A1A1A', background: '#F5F5F5', text: '#333333', border: '#E5E7EB', }, fontFamily: { sans: ['Inter', 'sans-serif'], serif: ['Playfair Display', 'serif'], }, boxShadow: { 'card': '0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03)', 'sidebar': '4px 0 24px -10px rgba(0, 0, 0, 0.05)', } } }
+    }
+  </script>
+  <style type="text/tailwindcss">
+    @layer components {
+            .nav-item { @apply flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors duration-200 text-gray-600 hover:bg-gray-50 hover:text-secondary; }
+            .nav-item.active { @apply bg-primary/10 text-secondary border-r-4 border-primary rounded-r-none; }
+            .stat-card { @apply bg-white p-6 rounded-xl shadow-card border border-gray-100 flex flex-col; }
+            .badge { @apply px-2.5 py-1 rounded-full text-xs font-semibold; }
+            .badge-present { @apply bg-green-100 text-green-700; }
+            
+            .data-table th { @apply px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider bg-gray-50 border-b border-gray-200; }
+            .data-table td { @apply px-6 py-4 whitespace-nowrap text-sm text-text border-b border-gray-100; }
+            .data-table tr { @apply hover:bg-gray-50 transition-colors duration-150; }
+        }
+        ::selection { background-color: #FFC72C; color: #1A1A1A; }
+
+        /* Animations */
+        @keyframes slideIn { from { transform: translateY(-100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+        .toast-enter { animation: slideIn 0.3s ease-out forwards; }
+        .toast-exit { animation: fadeOut 0.3s ease-in forwards; pointer-events: none; }
+        .fade-in { animation: fadeInScale 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes fadeInScale { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+  <!-- Supabase JS Client & Config -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-client.js"></script>
+</head>
+
+<body class="bg-background font-sans text-text antialiased flex h-screen overflow-hidden">
+
+  <!-- Left Sidebar Navigation -->
+  <aside
+    class="w-64 bg-white shadow-sidebar border-r border-gray-100 flex flex-col h-full z-20 hidden md:flex shrink-0">
+    <!-- Sidebar Header -->
+    <div class="h-16 flex items-center px-6 border-b border-gray-100">
+      <div class="flex flex-col">
+        <span class="font-serif text-xl font-extrabold text-secondary tracking-tight">SunStar Davao</span>
+        <span class="text-[10px] font-bold tracking-widest text-primary uppercase">Employee Portal</span>
+      </div>
+    </div>
+
+    <!-- Navigation Links -->
+    <div class="flex-1 py-6 px-3 space-y-1 overflow-y-auto">
+      <a href="#" onclick="switchTab('clock', event)" id="nav-clock" class="nav-item active">
+        <i data-feather="clock" class="w-5 h-5"></i> Time Clock
+      </a>
+      <a href="#" onclick="switchTab('logs', event)" id="nav-logs" class="nav-item">
+        <i data-feather="file-text" class="w-5 h-5"></i> My Logs
+      </a>
+      <a href="#" onclick="switchTab('settings', event)" id="nav-settings" class="nav-item">
+        <i data-feather="settings" class="w-5 h-5"></i> Settings
+      </a>
+    </div>
+
+    <!-- Sidebar Footer / Logout -->
+    <div class="p-4 border-t border-gray-100">
+      <a href="#" onclick="openLogoutModal()"
+        class="flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors duration-200 cursor-pointer">
+        <i data-feather="log-out" class="w-5 h-5"></i> Logout
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Content Area -->
+  <div class="flex-1 flex flex-col h-full overflow-hidden relative">
+
+    <!-- Top Navbar -->
+    <header class="h-16 bg-white border-b border-gray-100 px-6 flex items-center justify-between z-10 shrink-0">
+      <button class="md:hidden text-gray-500 hover:text-secondary focus:outline-none">
+        <i data-feather="menu" class="w-6 h-6"></i>
+      </button>
+
+      <div class="hidden md:block">
+        <h1 class="text-lg font-semibold text-secondary leading-tight" id="pageTitle">Time Clock Terminal</h1>
+      </div>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-6">
+        <div
+          class="hidden sm:flex items-center gap-2 text-sm font-medium text-gray-700 bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-sm">
+          <i data-feather="clock" class="w-4 h-4 text-primary"></i>
+          <span id="headerTimePill">...</span>
+        </div>
+        <div class="h-6 w-px bg-gray-200 hidden sm:block"></div>
+        <div class="flex items-center gap-3">
+          <div class="text-right hidden sm:block">
+            <p id="empProfileNameDisplay" class="text-sm font-semibold text-secondary leading-none">Employee User</p>
+            <p class="text-xs text-gray-500 mt-1">Staff Member</p>
+          </div>
+          <div id="empProfileIconDisplay"
+            class="w-9 h-9 rounded-full bg-secondary text-primary flex items-center justify-center font-bold text-sm ring-2 ring-white shadow-sm bg-cover bg-center cursor-pointer hover:ring-primary/20 transition-all"
+            onclick="openLogoutModal()" title="Logout">
+            EU
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 overflow-y-auto bg-background p-6 md:p-8">
+      <div class="max-w-4xl mx-auto w-full">
+
+        <!-- ======================= -->
+        <!-- TAB 1: CLOCK TERMINAL -->
+        <!-- ======================= -->
+        <section id="section-clock" class="fade-in block w-full">
+          <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-bold text-secondary tracking-tight">Daily Sign-In</h2>
+              <p class="text-sm text-gray-500 mt-1" id="headerDateFull">...</p>
+            </div>
+          </div>
+
+          <!-- Clock Card -->
+          <div
+            class="bg-white rounded-2xl shadow-card border border-gray-100 overflow-hidden relative flex flex-col items-center mt-2 max-w-2xl mx-auto">
+            <div class="w-full bg-gray-50/80 px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+              <p class="text-[11px] text-gray-500 font-bold uppercase tracking-wider">Live Status</p>
+              <div class="flex items-center gap-2" id="statusBadgeContainer">
+                <span class="w-2.5 h-2.5 rounded-full bg-gray-400" id="statusDot"></span>
+                <span class="font-bold text-gray-700 text-sm" id="statusText">Not Started</span>
+              </div>
+            </div>
+
+            <div class="p-8 sm:p-12 flex flex-col items-center w-full">
+              <div class="w-full grid grid-cols-2 gap-4 mb-10">
+                <div
+                  class="bg-gray-50 rounded-xl p-5 flex flex-col items-center text-center border border-gray-100 shadow-sm transition-all">
+                  <i data-feather="arrow-down-right" class="text-green-500 w-6 h-6 mb-2"></i>
+                  <span class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">Time In</span>
+                  <span class="text-2xl font-black text-secondary tracking-tight" id="timeInDisplay">--:--</span>
+                </div>
+                <div
+                  class="bg-gray-50 rounded-xl p-5 flex flex-col items-center text-center border border-gray-100 shadow-sm transition-all">
+                  <i data-feather="arrow-up-right" class="text-red-500 w-6 h-6 mb-2"></i>
+                  <span class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">Time Out</span>
+                  <span class="text-2xl font-black text-secondary tracking-tight" id="timeOutDisplay">--:--</span>
+                </div>
+              </div>
+
+              <div class="w-full relative h-[68px]">
+                <button id="clockInBtn" onclick="handleClockIn()"
+                  class="absolute inset-x-0 w-full h-full rounded-xl font-bold text-white bg-green-600 hover:bg-green-700 active:scale-[0.98] transition-all duration-300 shadow-md flex items-center justify-center gap-3 text-lg z-10">
+                  <i data-feather="check-square" class="w-5 h-5"></i> CLOCK IN NOW
+                </button>
+                <button id="clockOutBtn" onclick="handleClockOut()"
+                  class="absolute inset-x-0 w-full h-full rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 active:scale-[0.98] transition-all duration-300 shadow-md flex items-center justify-center gap-3 text-lg opacity-0 pointer-events-none z-0">
+                  <i data-feather="log-out" class="w-5 h-5"></i> CLOCK OUT NOW
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================= -->
+        <!-- TAB 2: MY LOGS        -->
+        <!-- ======================= -->
+        <section id="section-logs" class="fade-in hidden w-full">
+          <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-bold text-secondary tracking-tight">Recent Attendance Logs</h2>
+              <p class="text-sm text-gray-500 mt-1">Review your recorded times for the current period.</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl shadow-card border border-gray-100 overflow-hidden flex flex-col h-full">
+            <!-- Search & Export -->
+            <div
+              class="px-6 py-4 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-center gap-4 bg-gray-50/50">
+              <div class="flex w-full sm:w-auto items-center gap-3">
+                <div class="relative w-full sm:w-64">
+                  <i data-feather="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                  <input type="text" id="logsSearchInput" placeholder="Search by date..."
+                    class="pl-9 pr-4 py-2 w-full text-sm border border-gray-200 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-secondary transition-all">
+                </div>
+              </div>
+              <button
+                class="w-full sm:w-auto text-sm font-medium text-gray-600 hover:text-secondary flex justify-center items-center gap-2 bg-white border border-gray-200 px-3 py-1.5 rounded-lg shadow-sm hover:bg-gray-50 transition-all">
+                <i data-feather="download" class="w-4 h-4"></i> Export My Logs
+              </button>
+            </div>
+
+            <div class="overflow-x-auto min-h-[300px]">
+              <table class="w-full data-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Time In</th>
+                    <th>Time Out</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="logsBody" class="divide-y divide-gray-100">
+                  <!-- Javascript injected logs -->
+                </tbody>
+              </table>
+              <!-- Empty State -->
+              <div id="logsEmpty" class="hidden p-12 text-center flex-col items-center justify-center">
+                <i data-feather="inbox" class="w-10 h-10 text-gray-300 mb-3"></i>
+                <h3 class="text-base font-bold text-secondary">No Logs Found</h3>
+                <p class="text-sm text-gray-500 mt-1">You haven't clocked in recently. Your history will appear here.
+                </p>
+              </div>
+            </div>
+
+            <!-- Pagination -->
+            <div class="px-6 py-4 border-t border-gray-100 bg-white flex items-center justify-between mt-auto">
+              <span id="logsPageInfo" class="text-sm text-gray-500">Showing 0 to 0 of 0 records</span>
+              <div class="flex gap-1">
+                <button id="logsPrevPage"
+                  class="px-3 py-1 border border-gray-200 bg-white text-gray-500 rounded text-sm hover:bg-gray-50 disabled:opacity-50 transition-colors">Prev</button>
+                <div id="logsPaginationNumbers" class="flex gap-1"></div>
+                <button id="logsNextPage"
+                  class="px-3 py-1 border border-gray-200 bg-white text-gray-500 rounded text-sm hover:bg-gray-50 disabled:opacity-50 transition-colors">Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================= -->
+        <!-- TAB 3: SETTINGS       -->
+        <!-- ======================= -->
+        <section id="section-settings" class="fade-in hidden w-full">
+          <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-bold text-secondary tracking-tight">Account Settings</h2>
+              <p class="text-sm text-gray-500 mt-1">Manage your professional profile and security.</p>
+            </div>
+          </div>
+
+          <div class="max-w-2xl mx-auto">
+            <!-- Security Settings -->
+            <div class="bg-white rounded-xl shadow-card border border-gray-100 overflow-hidden flex flex-col">
+              <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+                <h3 class="text-lg font-semibold text-secondary flex items-center gap-2">
+                  <i data-feather="shield" class="w-5 h-5 text-gray-500"></i> Password & Security
+                </h3>
+              </div>
+              <div class="p-6 sm:p-8 flex flex-col h-full">
+                <div class="w-full space-y-4">
+                  <div>
+                    <label class="block text-sm font-semibold text-secondary mb-1.5">Current Password</label>
+                    <input type="password" placeholder="••••••••"
+                      class="w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-secondary transition-all">
+                  </div>
+                  <div>
+                    <label class="block text-sm font-semibold text-secondary mb-1.5">New Password</label>
+                    <input type="password" placeholder="••••••••"
+                      class="w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-secondary transition-all">
+                  </div>
+                </div>
+                <div class="mt-auto pt-6">
+                  <button onclick="savePasswordSettings(this)"
+                    class="w-full py-2.5 rounded-lg border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 active:scale-[0.98] transition-all flex items-center justify-center gap-2 text-sm">
+                    <i data-feather="key" class="w-4 h-4"></i> Update Password
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer"
+    class="fixed top-20 left-1/2 transform -translate-x-1/2 z-[110] flex flex-col gap-2 pointer-events-none w-max z-50">
+  </div>
+
+  <!-- Logout Modal -->
+  <div id="logoutModal"
+    class="fixed inset-0 bg-secondary/80 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 sm:p-6 transition-all duration-300 opacity-0 data-[state=open]:opacity-100">
+    <div
+      class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden flex flex-col scale-95 data-[state=open]:scale-100 transition-all duration-300 text-center">
+      <div class="p-6 space-y-4">
+        <div class="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
+          <i data-feather="log-out" class="w-8 h-8"></i>
+        </div>
+        <h2 class="text-xl font-bold text-secondary">Confirm Logout</h2>
+        <p class="text-sm text-gray-500">Are you sure you want to log out of your account?</p>
+      </div>
+      <div class="px-6 py-4 border-t border-gray-100 bg-gray-50 flex justify-center gap-3">
+        <button onclick="closeLogoutModal()"
+          class="flex-1 px-5 py-2.5 rounded-lg border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
+        <button onclick="confirmLogout()"
+          class="flex-1 px-5 py-2.5 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition-colors shadow-sm">Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    feather.replace();
+
+    // Data Management
+    let EMPLOYEE_NAME = localStorage.getItem('empProfileName') || "Employee User";
+    const NAV_TITLES = { 'clock': 'Time Clock Terminal', 'logs': 'My Attendance Logs', 'settings': 'Account Settings' };
+
+    function getTodayString() { return new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).replace(',', ''); }
+
+    // Navigation Switcher
+    function switchTab(tabId, event) {
+      if (event) event.preventDefault();
+      document.getElementById('pageTitle').textContent = NAV_TITLES[tabId];
+
+      const tabs = ['clock', 'logs', 'settings'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`nav-${t}`);
+        const section = document.getElementById(`section-${t}`);
+
+        if (t === tabId) {
+          btn.classList.add('active');
+          section.classList.remove('hidden');
+          section.classList.remove('fade-in'); void section.offsetWidth; section.classList.add('fade-in');
+        } else {
+          btn.classList.remove('active');
+          section.classList.add('hidden');
+        }
+      });
+
+      if (tabId === 'logs') renderLogs();
+      if (tabId === 'settings') loadProfileFormData();
+    }
+
+    // --- Clock Logic ---
+    let currentRecordId = null;
+    let todayHasClockIn = false;
+    let todayHasClockOut = false;
+
+    // --- Data Binding via Supabase ---
+    let windowEmployeeLogs = [];
+    async function fetchMyLogs() {
+      const empDbId = localStorage.getItem('empDbId');
+      if (!empDbId) return;
+      const { data, error } = await window.supabaseClient
+        .from('attendance_logs')
+        .select('*')
+        .eq('user_id', empDbId)
+        .order('created_at', { ascending: false });
+
+      if (!error && data) {
+        // Map database schema slightly back to UI structure
+        windowEmployeeLogs = data.map(d => ({
+          id: d.id,
+          employeeName: d.employee_name,
+          timeIn: d.time_in,
+          timeOut: d.time_out || '--',
+          rawDate: d.date,
+          date: new Date(d.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).replace(',', '')
+        }));
+      }
+    }
+
+    async function evaluateStatus() {
+      await fetchMyLogs();
+      const todayStr = getTodayString();
+      const myTodayRecord = windowEmployeeLogs.find(a => a.date === todayStr);
+
+      const tInD = document.getElementById('timeInDisplay'), tOutD = document.getElementById('timeOutDisplay');
+      const sDot = document.getElementById('statusDot'), sText = document.getElementById('statusText');
+      const iBtn = document.getElementById('clockInBtn'), oBtn = document.getElementById('clockOutBtn');
+
+      if (!myTodayRecord) {
+        todayHasClockIn = false; todayHasClockOut = false;
+        tInD.textContent = '--:--'; tOutD.textContent = '--:--';
+        sDot.className = 'w-2.5 h-2.5 rounded-full bg-gray-400'; sText.textContent = 'Not Started'; sText.className = 'font-bold text-gray-500 text-sm';
+
+        iBtn.style.opacity = '1'; iBtn.style.pointerEvents = 'auto'; iBtn.style.zIndex = '10';
+        oBtn.style.opacity = '0'; oBtn.style.pointerEvents = 'none'; oBtn.style.zIndex = '0';
+      } else {
+        currentRecordId = myTodayRecord.id; todayHasClockIn = true;
+        tInD.textContent = myTodayRecord.timeIn || '--:--';
+
+        if (myTodayRecord.timeOut && myTodayRecord.timeOut !== '--') {
+          todayHasClockOut = true; tOutD.textContent = myTodayRecord.timeOut;
+          sDot.className = 'w-2.5 h-2.5 rounded-full bg-blue-500'; sText.textContent = 'Shift Completed'; sText.className = 'font-bold text-blue-700 text-sm';
+
+          iBtn.style.opacity = '0'; iBtn.style.pointerEvents = 'none'; iBtn.style.zIndex = '0';
+          oBtn.style.opacity = '1'; oBtn.style.pointerEvents = 'none'; oBtn.style.zIndex = '10';
+          oBtn.classList.replace('bg-red-600', 'bg-gray-200'); oBtn.classList.replace('text-white', 'text-gray-400'); oBtn.classList.replace('shadow-md', 'shadow-none');
+          oBtn.innerHTML = `<i data-feather="check" class="w-5 h-5"></i> SHIFT COMPLETED`; feather.replace();
+        } else {
+          todayHasClockOut = false; tOutD.textContent = '--:--';
+          sDot.className = 'w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse'; sText.textContent = 'On Duty'; sText.className = 'font-bold text-green-700 text-sm';
+
+          iBtn.style.opacity = '0'; iBtn.style.pointerEvents = 'none'; iBtn.style.zIndex = '0';
+          oBtn.style.opacity = '1'; oBtn.style.pointerEvents = 'auto'; oBtn.style.zIndex = '10';
+        }
+      }
+
+      if (!document.getElementById('section-logs').classList.contains('hidden')) renderLogs();
+    }
+
+    async function handleClockIn() {
+      if (todayHasClockIn) return;
+
+      const timeNow = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+      const dbDate = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
+      const empDbId = localStorage.getItem('empDbId');
+
+      const iBtn = document.getElementById('clockInBtn');
+      const originalText = iBtn.innerHTML;
+      iBtn.innerHTML = 'Clocking in...';
+      iBtn.style.pointerEvents = 'none';
+
+      const { data, error } = await window.supabaseClient.from('attendance_logs').insert([
+        {
+          user_id: empDbId,
+          employee_name: EMPLOYEE_NAME,
+          date: dbDate,
+          time_in: timeNow,
+          status: 'Regular'
+        }
+      ]);
+
+      if (error) {
+        showToast('Failed to clock in. Try again.', 'clock-out');
+        iBtn.innerHTML = originalText;
+        iBtn.style.pointerEvents = 'auto';
+        return;
+      }
+
+      await evaluateStatus();
+      showToast('Clocked in perfectly at ' + timeNow, 'clock-in');
+    }
+
+    async function handleClockOut() {
+      if (!todayHasClockIn || todayHasClockOut || !currentRecordId) return;
+      const timeNow = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+
+      const oBtn = document.getElementById('clockOutBtn');
+      const originalText = oBtn.innerHTML;
+      oBtn.innerHTML = 'Clocking out...';
+      oBtn.style.pointerEvents = 'none';
+
+      const { data, error } = await window.supabaseClient.from('attendance_logs')
+        .update({ time_out: timeNow })
+        .eq('id', currentRecordId);
+
+      if (error) {
+        showToast('Failed to clock out. Try again.', 'clock-out');
+        oBtn.innerHTML = originalText;
+        oBtn.style.pointerEvents = 'auto';
+        return;
+      }
+
+      await evaluateStatus();
+      showToast('Clocked out successfully at ' + timeNow, 'clock-out');
+    }
+
+    // --- Logs Logic ---
+    let logsCurrentPage = 1;
+    const logsItemsPerPage = 6;
+
+    function renderLogs() {
+      const tbody = document.getElementById('logsBody'); const emptyState = document.getElementById('logsEmpty');
+      const searchInput = document.getElementById('logsSearchInput');
+      const searchTerm = searchInput ? searchInput.value.toLowerCase().trim() : '';
+
+      const allMyLogs = windowEmployeeLogs;
+      const filtered = allMyLogs.filter(d => d.date.toLowerCase().includes(searchTerm) || (d.timeIn && d.timeIn.toLowerCase().includes(searchTerm)) || (d.timeOut && d.timeOut.toLowerCase().includes(searchTerm)));
+
+      const totalPages = Math.ceil(filtered.length / logsItemsPerPage) || 1;
+      if (logsCurrentPage > totalPages) logsCurrentPage = totalPages;
+
+      const start = (logsCurrentPage - 1) * logsItemsPerPage;
+      const end = start + logsItemsPerPage;
+      const paginated = filtered.slice(start, end);
+
+      tbody.innerHTML = '';
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden'); emptyState.classList.add('flex');
+      } else {
+        emptyState.classList.add('hidden'); emptyState.classList.remove('flex');
+        paginated.forEach(log => {
+          const sColor = log.timeOut !== '--' ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700';
+          const sText = log.timeOut !== '--' ? 'Completed' : 'Working';
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${log.date}</td><td class="font-medium">${log.timeIn}</td><td class="font-medium">${log.timeOut}</td><td><span class="badge ${sColor}">${sText}</span></td>`;
+          tbody.appendChild(tr);
+        });
+      }
+
+      // Pagination updating
+      const pageInfo = document.getElementById('logsPageInfo');
+      const paginationNumbers = document.getElementById('logsPaginationNumbers');
+      const prevBtn = document.getElementById('logsPrevPage');
+      const nextBtn = document.getElementById('logsNextPage');
+
+      if (pageInfo) pageInfo.textContent = `Showing ${filtered.length === 0 ? 0 : start + 1} to ${Math.min(end, filtered.length)} of ${filtered.length} records`;
+
+      if (paginationNumbers) {
+        paginationNumbers.innerHTML = '';
+        for (let i = 1; i <= totalPages; i++) {
+          const btn = document.createElement('button');
+          btn.textContent = i;
+          if (i === logsCurrentPage) {
+            btn.className = 'px-3 py-1 border border-primary bg-primary/10 text-secondary font-medium rounded text-sm transition-colors';
+          } else {
+            btn.className = 'px-3 py-1 border border-gray-200 bg-white text-gray-600 rounded text-sm hover:bg-gray-50 transition-colors cursor-pointer';
+            btn.onclick = () => { logsCurrentPage = i; renderLogs(); };
+          }
+          paginationNumbers.appendChild(btn);
+        }
+      }
+
+      if (prevBtn) {
+        prevBtn.disabled = logsCurrentPage === 1;
+        prevBtn.onclick = () => { if (logsCurrentPage > 1) { logsCurrentPage--; renderLogs(); } };
+      }
+      if (nextBtn) {
+        nextBtn.disabled = logsCurrentPage === totalPages;
+        nextBtn.onclick = () => { if (logsCurrentPage < totalPages) { logsCurrentPage++; renderLogs(); } };
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      setTimeout(() => {
+        const sInput = document.getElementById('logsSearchInput');
+        if (sInput) sInput.addEventListener('input', () => { logsCurrentPage = 1; renderLogs(); });
+      }, 500);
+    });
+
+    // --- Settings Logic ---
+    let tempProfileSrc = null;
+    function loadProfileHeader() {
+      EMPLOYEE_NAME = localStorage.getItem('empProfileName') || "Employee User";
+      const pic = localStorage.getItem('empProfilePic');
+
+      document.getElementById('empProfileNameDisplay').textContent = EMPLOYEE_NAME;
+      document.querySelectorAll('#empProfileIconDisplay, #settingsPreview').forEach(el => {
+        if (pic) { el.style.backgroundImage = `url(${pic})`; el.textContent = ''; }
+        else { el.style.backgroundImage = 'none'; el.textContent = EMPLOYEE_NAME.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase(); }
+      });
+    }
+
+    function loadProfileFormData() {
+      // Removed due to no public profile editing 
+    }
+
+    async function savePasswordSettings(btn) {
+      const inputs = btn.closest('.p-6').querySelectorAll('input[type="password"]');
+      const currentPassword = inputs[0].value;
+      const newPassword = inputs[1].value;
+
+      if (!currentPassword || !newPassword) {
+        showToast('Please fill in both fields', 'clock-out'); return;
+      }
+
+      const empDbId = localStorage.getItem('empDbId');
+      const originHTML = btn.innerHTML;
+      btn.innerHTML = 'Verifying...';
+      btn.style.pointerEvents = 'none';
+
+      // Verify current password first
+      const { data: user, error: verifyErr } = await window.supabaseClient.from('users').select('password_hash').eq('id', empDbId).single();
+
+      if (verifyErr || !user || user.password_hash !== currentPassword) {
+        showToast('Incorrect current password', 'clock-out');
+        btn.innerHTML = originHTML; btn.style.pointerEvents = 'auto';
+        return;
+      }
+
+      btn.innerHTML = 'Updating...';
+      const { error: updateErr } = await window.supabaseClient.from('users').update({ password_hash: newPassword }).eq('id', empDbId);
+
+      if (updateErr) {
+        showToast('Failed to update password', 'clock-out');
+        btn.innerHTML = originHTML; btn.style.pointerEvents = 'auto';
+        return;
+      }
+
+      btn.innerHTML = `<i data-feather="check" class="w-4 h-4 text-green-700"></i> Updated`;
+      btn.classList.add('bg-green-50', 'text-green-700', 'border-green-200'); btn.classList.remove('text-gray-700', 'hover:bg-gray-50'); feather.replace();
+      showToast('Password updated successfully.', 'success');
+
+      inputs[0].value = ''; inputs[1].value = ''; // clear inputs
+
+      setTimeout(() => {
+        btn.innerHTML = originHTML; btn.classList.remove('bg-green-50', 'text-green-700', 'border-green-200'); btn.classList.add('text-gray-700', 'hover:bg-gray-50'); feather.replace();
+        btn.style.pointerEvents = 'auto';
+      }, 2000);
+    }
+
+    // --- General Utils ---
+    function showToast(message, type = 'success') {
+      const c = document.getElementById('toastContainer'); const t = document.createElement('div');
+      const cfg = type === 'clock-in' ? { b: 'border-green-500', i: 'log-in', c: 'text-green-500' } : type === 'clock-out' ? { b: 'border-red-500', i: 'log-out', c: 'text-red-500' } : { b: 'border-blue-500', i: 'check-circle', c: 'text-blue-500' };
+      t.className = `toast-enter flex items-center gap-3 px-4 py-3 rounded-xl bg-white shadow-xl shadow-gray-200/50 border-l-4 ${cfg.b} mx-auto font-bold`;
+      t.innerHTML = `<i data-feather="${cfg.i}" class="w-5 h-5 ${cfg.c}"></i> <p class="text-xs text-secondary tracking-wide">${message}</p>`;
+      c.appendChild(t); feather.replace();
+      setTimeout(() => { t.classList.replace('toast-enter', 'toast-exit'); setTimeout(() => t.remove(), 300); }, 3000);
+    }
+
+    function updateTime() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+      const dateStr = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+
+      const shortDateStr = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      const rightPillStr = `${shortDateStr}, ${timeStr}`;
+
+      const headerStrEl = document.getElementById('headerDateTimeStr');
+      if (headerStrEl) headerStrEl.textContent = `${dateStr} · ${timeStr}`;
+
+      const fullDateEl = document.getElementById('headerDateFull');
+      if (fullDateEl) fullDateEl.textContent = dateStr;
+
+      const rightPillEl = document.getElementById('headerTimePill');
+      if (rightPillEl) rightPillEl.textContent = rightPillStr;
+    }
+
+    function openLogoutModal() { const md = document.getElementById('logoutModal'); md.classList.remove('hidden'); setTimeout(() => md.setAttribute('data-state', 'open'), 10); }
+    function closeLogoutModal() { const md = document.getElementById('logoutModal'); md.removeAttribute('data-state'); setTimeout(() => md.classList.add('hidden'), 300); }
+    function confirmLogout() { localStorage.clear(); window.location.href = 'index.html'; }
+
+    // Init
+    loadProfileHeader(); updateTime(); setInterval(updateTime, 1000); evaluateStatus();
+  </script>
+</body>
+
+</html>
